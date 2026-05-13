@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>追寻爱的冒险</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            touch-action: none;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #rotateHint {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #c8e6ff;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 100;
+            font-family: Arial, sans-serif;
+        }
+        #rotateHint .icon {
+            font-size: 80px;
+            animation: rotate 1.5s ease-in-out infinite;
+        }
+        #rotateHint .text {
+            margin-top: 20px;
+            font-size: 20px;
+            color: #503230;
+        }
+        @keyframes rotate {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(90deg); }
+        }
+        @media (orientation: portrait) {
+            #rotateHint { display: flex; }
+        }
+        #touchLeft, #touchRight, #touchJump {
+            position: fixed;
+            bottom: 30px;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.25);
+            border: 3px solid rgba(255,255,255,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            color: rgba(255,255,255,0.6);
+            user-select: none;
+            -webkit-user-select: none;
+            z-index: 10;
+        }
+        #touchLeft { left: 30px; }
+        #touchRight { left: 130px; }
+        #touchJump { right: 30px; background: rgba(255,182,193,0.3); border-color: rgba(255,255,255,0.5); }
+        #touchLeft:active, #touchRight:active { background: rgba(255,255,255,0.4); }
+        #touchJump:active { background: rgba(255,182,193,0.5); }
+    </style>
+</head>
+<body>
+    <div id="rotateHint">
+        <div class="icon">📱</div>
+        <div class="text">请旋转手机到横屏</div>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+    <div id="touchLeft">◀</div>
+    <div id="touchRight">▶</div>
+    <div id="touchJump">⬆</div>
+    <script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const W = window.innerWidth;
+const H = window.innerHeight;
+canvas.width = W;
+canvas.height = H;
+
+const SOFT_PINK = '#ffc8d2';
+const SKY_BLUE = '#c8e6ff';
+const GRASS_GREEN = '#64b464';
+const HEART_RED = '#ff6482';
+const WHITE = '#ffffff';
+const BROWN = '#503230';
+
+let GRAVITY = 0.6;
+let JUMP_FORCE = -12;
+
+class Player {
+    constructor(x, y) {
+        this.x = x; this.y = y;
+        this.w = 36; this.h = 45;
+        this.vy = 0; this.vx = 0;
+        this.onGround = false;
+        this.facingRight = true;
+        this.speed = 4;
+    }
+    
+    update(keys) {
+        if (keys.left) { this.x -= this.speed; this.facingRight = false; }
+        if (keys.right) { this.x += this.speed; this.facingRight = true; }
+        if (keys.jump && this.onGround) {
+            this.vy = JUMP_FORCE;
+            this.onGround = false;
+        }
+        this.vy += GRAVITY;
+        this.y += this.vy;
+        this.x += this.vx;
+        this.vx *= 0.9;
+    }
+    
+    draw() {
+        const bx = Math.round(this.x);
+        const by = Math.round(this.y);
+        ctx.fillStyle = SOFT_PINK;
+        ctx.beginPath();
+        ctx.ellipse(bx + this.w/2, by + this.h/2 + 5, this.w/2, this.h/2 - 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(bx + this.w/2, by + 15, this.w/2 - 4, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        if (this.facingRight) {
+            ctx.moveTo(bx + 8, by + 5);
+            ctx.lineTo(bx - 2, by - 12);
+            ctx.lineTo(bx + 16, by);
+            ctx.fill();
+            ctx.moveTo(bx + this.w - 8, by + 5);
+            ctx.lineTo(bx + this.w + 2, by - 12);
+            ctx.lineTo(bx + this.w - 16, by);
+            ctx.fill();
+        } else {
+            ctx.moveTo(bx + this.w - 8, by + 5);
+            ctx.lineTo(bx + this.w + 2, by - 12);
+            ctx.lineTo(bx + this.w - 16, by);
+            ctx.fill();
+            ctx.moveTo(bx + 8, by + 5);
+            ctx.lineTo(bx - 2, by - 12);
+            ctx.lineTo(bx + 16, by);
+            ctx.fill();
+        }
+        ctx.fillStyle = '#ffe4dc';
+        ctx.beginPath();
+        ctx.ellipse(bx + this.w/2, by + 20, 12, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = BROWN;
+        const eyeOff = this.facingRight ? 0 : -6;
+        ctx.beginPath();
+        ctx.arc(bx + 13 + eyeOff, by + 18, 4, 0, Math.PI * 2);
+        ctx.arc(bx + 25 + eyeOff, by + 18, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = WHITE;
+        ctx.beginPath();
+        ctx.arc(bx + 14 + eyeOff, by + 16, 1.5, 0, Math.PI * 2);
+        ctx.arc(bx + 26 + eyeOff, by + 16, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+class Platform {
+    constructor(x, y, w, h, isMoving = false, axis = 'h', range = 50) {
+        this.x = x; this.y = y; this.w = w; this.h = h;
+        this.startX = x; this.startY = y;
+        this.isMoving = isMoving;
+        this.axis = axis;
+        this.range = range;
+        this.pos = 0;
+        this.anim = 0;
+    }
+    
+    update() {
+        this.anim += 0.05;
+        if (this.isMoving) {
+            this.pos += 0.03;
+            if (this.axis === 'h') this.x = this.startX + Math.sin(this.pos) * this.range;
+            else this.y = this.startY + Math.sin(this.pos) * this.range;
+        }
+    }
+    
+    draw() {
+        ctx.fillStyle = GRASS_GREEN;
+        ctx.fillRect(this.x, this.y, this.w, this.h);
+        ctx.fillStyle = '#4a9a4a';
+        for (let i = 0; i < this.w; i += 15) {
+            const tx = this.x + i + 7;
+            const ty = this.y - 4 + Math.sin(this.anim + i) * 2;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(tx - 4, ty - 8);
+            ctx.lineTo(tx + 4, ty - 8);
+            ctx.fill();
+        }
+    }
+}
+
+class Heart {
+    constructor(x, y) {
+        this.x = x; this.y = y;
+        this.baseY = y;
+        this.anim = Math.random() * Math.PI * 2;
+        this.collected = false;
+    }
+    
+    update() {
+        this.anim += 0.08;
+        this.y = this.baseY + Math.sin(this.anim) * 5;
+    }
+    
+    draw() {
+        const cx = this.x + 12;
+        const cy = this.y + 12;
+        ctx.fillStyle = HEART_RED;
+        ctx.beginPath();
+        ctx.arc(cx - 4, cy - 2, 6, 0, Math.PI * 2);
+        ctx.arc(cx + 4, cy - 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, cy);
+        ctx.lineTo(cx, cy + 12);
+        ctx.lineTo(cx + 10, cy);
+        ctx.fill();
+    }
+}
+
+class Enemy {
+    constructor(x, y, range = 0) {
+        this.x = x; this.y = y;
+        this.startX = x;
+        this.w = 32; this.h = 32;
+        this.range = range;
+        this.pos = Math.random() * Math.PI * 2;
+    }
+    
+    update() {
+        if (this.range > 0) {
+            this.pos += 0.03;
+            this.x = this.startX + Math.sin(this.pos) * this.range;
+        }
+    }
+    
+    draw() {
+        ctx.fillStyle = '#c896c8';
+        ctx.beginPath();
+        ctx.ellipse(this.x + this.w/2, this.y + this.h/2 + 3, this.w/2, this.h/2 - 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(this.x + this.w/2, this.y + 12, this.w/2 - 3, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = BROWN;
+        ctx.beginPath();
+        ctx.arc(this.x + 10, this.y + 12, 3, 0, Math.PI * 2);
+        ctx.arc(this.x + 22, this.y + 12, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#dcb0dc';
+        ctx.beginPath();
+        ctx.ellipse(this.x + 16, this.y + 18, 3, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+class Goal {
+    constructor(x, y) {
+        this.x = x; this.y = y;
+        this.w = 45; this.h = 65;
+        this.anim = 0;
+    }
+    
+    update() { this.anim += 0.1; }
+    
+    draw() {
+        const scale = 1 + Math.sin(this.anim) * 0.05;
+        ctx.fillStyle = '#a07850';
+        ctx.fillRect(this.x + 18, this.y, 8, this.h);
+        for (let i = 0; i < 3; i++) {
+            const hx = this.x + 5 + i * 12;
+            const hy = this.y + Math.sin(this.anim + i) * 3;
+            ctx.fillStyle = HEART_RED;
+            ctx.beginPath();
+            ctx.arc(hx + 5, hy + 8, 8, 0, Math.PI * 2);
+            ctx.arc(hx + 13, hy + 8, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(hx - 3, hy + 8);
+            ctx.lineTo(hx + 9, hy + 20);
+            ctx.lineTo(hx + 21, hy + 8);
+            ctx.fill();
+        }
+    }
+}
+
+class Particle {
+    constructor(x, y, color) {
+        this.x = x; this.y = y;
+        this.vx = (Math.random() - 0.5) * 4;
+        this.vy = (Math.random() - 1) * 6;
+        this.life = 40;
+        this.color = color;
+        this.size = 3 + Math.random() * 4;
+    }
+    
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += 0.15;
+        this.life--;
+    }
+    
+    draw() {
+        if (this.life > 0) {
+            ctx.globalAlpha = this.life / 40;
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+    }
+}
+
+const levels = [
+    {
+        platforms: [
+            [100, H - 120, 80, 12],
+            [230, H - 190, 80, 12],
+            [380, H - 140, 80, 12],
+            [500, H - 230, 80, 12],
+        ],
+        hearts: [[130, H - 170], [250, H - 240], [400, H - 190]],
+        enemies: [[250, H - 230, 40]],
+    },
+    {
+        platforms: [
+            [80, H - 110, 70, 12],
+            [200, H - 180, 70, 12],
+            [320, H - 130, 70, 12, true, 'v', 50],
+            [450, H - 210, 70, 12],
+            [560, H - 140, 70, 12],
+        ],
+        hearts: [[100, H - 160], [220, H - 230], [470, H - 260]],
+        enemies: [[210, H - 220, 35], [470, H - 250, 30]],
+    },
+    {
+        platforms: [
+            [60, H - 100, 60, 12],
+            [150, H - 170, 60, 12],
+            [260, H - 120, 60, 12, true, 'v', 60],
+            [370, H - 220, 60, 12],
+            [480, H - 160, 60, 12, true, 'h', 50],
+            [590, H - 270, 60, 12],
+        ],
+        hearts: [[80, H - 150], [170, H - 220], [390, H - 270], [610, H - 320]],
+        enemies: [[160, H - 210, 30], [380, H - 260, 35]],
+    },
+    {
+        platforms: [
+            [50, H - 100, 55, 12],
+            [140, H - 160, 55, 12],
+            [240, H - 120, 55, 12, true, 'v', 55],
+            [350, H - 200, 55, 12],
+            [450, H - 140, 55, 12, true, 'h', 50],
+            [560, H - 230, 55, 12],
+            [660, H - 170, 55, 12, true, 'v', 60],
+            [760, H - 280, 55, 12],
+        ],
+        hearts: [[70, H - 150], [160, H - 210], [370, H - 250], [580, H - 280], [780, H - 330]],
+        enemies: [[150, H - 200, 25], [360, H - 240, 30], [570, H - 270, 30]],
+    }
+];
+
+const keys = { left: false, right: false, jump: false };
+let player, platforms, hearts, enemies, particles, goal;
+let totalHearts = 0;
+let currentLevel = 0;
+let gameState = 'intro';
+let introTimer = 0;
+
+function loadLevel(level) {
+    const l = levels[level];
+    platforms = l.platforms.map(p => {
+        if (p.length > 3 && p[3] === true) {
+            return new Platform(p[0], p[1], p[2], 12, true, p[4] || 'h', p[5] || 50);
+        }
+        return new Platform(p[0], p[1], p[2], 12);
+    });
+    platforms.push(new Platform(0, H - 35, W, 35));
+    hearts = l.hearts.map(h => new Heart(h[0], h[1]));
+    enemies = l.enemies.map(e => new Enemy(e[0], e[1], e[2] || 0));
+    particles = [];
+    goal = new Goal(W - 70, H - 100);
+    player = new Player(40, H - 100);
+}
+
+function drawBackground() {
+    ctx.fillStyle = SKY_BLUE;
+    ctx.fillRect(0, 0, W, H);
+    const t = Date.now() * 0.0003;
+    ctx.fillStyle = WHITE;
+    for (let i = 0; i < 4; i++) {
+        const cx = ((i * 100 + t * 50) % (W + 100)) - 50;
+        const cy = 40 + i * 25;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 35, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 20, cy - 10, 25, 15, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 35, cy + 5, 20, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.fillStyle = GRASS_GREEN;
+    ctx.fillRect(0, H - 35, W, 35);
+}
+
+function drawIntro(level) {
+    const texts = [
+        ['初次相遇', '方向键移动，空格跳跃'],
+        ['渐渐靠近', '小心会动的平台哦'],
+        ['怦然心动', '收集更多的爱心吧'],
+        ['勇敢前行', '避开粉色小麻烦']
+    ];
+    const [title, sub] = texts[level] || ['第' + (level+1) + '关', '加油！'];
+    ctx.fillStyle = '#ffeeee';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = HEART_RED;
+    ctx.font = 'bold 36px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(title, W/2, H/2 - 30);
+    ctx.fillStyle = BROWN;
+    ctx.font = '18px Arial';
+    ctx.fillText(sub, W/2, H/2 + 10);
+    ctx.textAlign = 'left';
+}
+
+function drawEnding() {
+    ctx.fillStyle = '#ffeeff';
+    ctx.fillRect(0, 0, W, H);
+    const t = Date.now() * 0.003;
+    for (let i = 0; i < 20; i++) {
+        const x = (i * 47 + t * 20) % W;
+        const y = (i * 31 + t * 15) % H;
+        ctx.fillStyle = ['#ffc8d2', '#ff6482', '#ffffc8', '#c8ffff'][i % 4];
+        ctx.beginPath();
+        ctx.arc(x, y, 5 + Math.sin(t + i) * 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.fillStyle = HEART_RED;
+    ctx.font = 'bold 24px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('谢谢你陪我走完这段旅程', W/2, H/2);
+    ctx.textAlign = 'left';
+}
+
+function drawUI() {
+    ctx.fillStyle = HEART_RED;
+    ctx.font = 'bold 20px Arial';
+    ctx.fillText('❤ ' + totalHearts, 10, 25);
+    ctx.fillStyle = BROWN;
+    ctx.font = '16px Arial';
+    ctx.fillText('第 ' + (currentLevel + 1) + ' 关', W - 70, 25);
+}
+
+document.getElementById('touchLeft').addEventListener('touchstart', e => { e.preventDefault(); keys.left = true; });
+document.getElementById('touchLeft').addEventListener('touchend', e => { e.preventDefault(); keys.left = false; });
+document.getElementById('touchRight').addEventListener('touchstart', e => { e.preventDefault(); keys.right = true; });
+document.getElementById('touchRight').addEventListener('touchend', e => { e.preventDefault(); keys.right = false; });
+document.getElementById('touchJump').addEventListener('touchstart', e => { e.preventDefault(); keys.jump = true; });
+document.getElementById('touchJump').addEventListener('touchend', e => { e.preventDefault(); keys.jump = false; });
+
+document.addEventListener('keydown', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); keys.jump = true; }
+    if (e.code === 'Enter' && gameState === 'intro') gameState = 'playing';
+});
+document.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') keys.jump = false;
+});
+
+canvas.addEventListener('click', () => {
+    if (gameState === 'intro') gameState = 'playing';
+});
+
+function checkCollision(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+loadLevel(0);
+
+function gameLoop() {
+    if (gameState === 'intro') {
+        introTimer++;
+        drawIntro(currentLevel);
+        if (introTimer > 90 || keys.jump) {
+            gameState = 'playing';
+            introTimer = 0;
+        }
+    } else if (gameState === 'playing') {
+        drawBackground();
+        
+        player.update(keys);
+        
+        platforms.forEach(p => p.update());
+        hearts.forEach(h => h.update());
+        enemies.forEach(e => e.update());
+        goal.update();
+        particles.forEach(p => p.update());
+        particles = particles.filter(p => p.life > 0);
+        
+        player.onGround = false;
+        const pRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+        
+        for (const plat of platforms) {
+            const platRect = { x: plat.x, y: plat.y, w: plat.w, h: plat.h };
+            if (checkCollision(pRect, platRect)) {
+                if (player.vy >= 0 && player.y + player.h - player.vy <= plat.y + 5) {
+                    player.y = plat.y - player.h;
+                    player.vy = 0;
+                    player.onGround = true;
+                }
+            }
+        }
+        
+        for (let i = hearts.length - 1; i >= 0; i--) {
+            const hRect = { x: hearts[i].x, y: hearts[i].y, w: 24, h: 24 };
+            if (checkCollision(pRect, hRect)) {
+                hearts.splice(i, 1);
+                totalHearts++;
+                for (let j = 0; j < 8; j++) particles.push(new Particle(hearts[i]?.x + 12 || player.x, hearts[i]?.y + 12 || player.y, HEART_RED));
+            }
+        }
+        
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const eRect = { x: enemies[i].x, y: enemies[i].y, w: enemies[i].w, h: enemies[i].h };
+            if (checkCollision(pRect, eRect)) {
+                if (player.vy > 0 && player.y + player.h < enemies[i].y + enemies[i].h / 2) {
+                    enemies.splice(i, 1);
+                    player.vy = -8;
+                    for (let j = 0; j < 5; j++) particles.push(new Particle(enemies[i]?.x + 16 || player.x, enemies[i]?.y + 16 || player.y, '#c896c8'));
+                } else {
+                    player.x = 40;
+                    player.y = H - 100;
+                    player.vy = 0;
+                }
+            }
+        }
+        
+        const gRect = { x: goal.x, y: goal.y, w: goal.w, h: goal.h };
+        if (checkCollision(pRect, gRect)) {
+            if (currentLevel < levels.length - 1) {
+                currentLevel++;
+                loadLevel(currentLevel);
+                gameState = 'intro';
+                introTimer = 0;
+            } else {
+                gameState = 'ending';
+            }
+        }
+        
+        if (player.y > H) {
+            player.x = 40;
+            player.y = H - 100;
+            player.vy = 0;
+        }
+        
+        player.x = Math.max(0, Math.min(player.x, W - player.w));
+        
+        platforms.forEach(p => p.draw());
+        hearts.forEach(h => h.draw());
+        enemies.forEach(e => e.draw());
+        goal.draw();
+        player.draw();
+        particles.forEach(p => p.draw());
+        drawUI();
+    } else if (gameState === 'ending') {
+        drawEnding();
+    }
+    
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+    </script>
+</body>
+</html>
